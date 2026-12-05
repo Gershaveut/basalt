@@ -1,11 +1,19 @@
 package org.gershaveut.basalt.controller;
 
-import com.javadocking.DockingManager;
-import com.javadocking.dock.CompositeDock;
-import com.javadocking.dock.LeafDock;
-import com.javadocking.dock.Position;
-import com.javadocking.dock.TabDock;
-import com.javadocking.dockable.Dockable;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.function.Function;
+
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
+
 import org.gershaveut.basalt.ApplicationUtil;
 import org.gershaveut.basalt.model.database.Database;
 import org.gershaveut.basalt.model.database.DatabaseListener;
@@ -34,17 +42,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 
-import javax.swing.*;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.TreePath;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import java.io.FileOutputStream;
-import java.util.ArrayList;
-import java.util.function.Function;
+import com.javadocking.DockingManager;
+import com.javadocking.dock.CompositeDock;
+import com.javadocking.dock.LeafDock;
+import com.javadocking.dock.Position;
+import com.javadocking.dock.TabDock;
+import com.javadocking.dockable.Dockable;
 
 public class DatabaseController implements DatabaseListener, FilesListener, PersonsListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseController.class);
@@ -217,7 +220,7 @@ public class DatabaseController implements DatabaseListener, FilesListener, Pers
     @Override
     public synchronized void sync() {
         database.getFiles().subscribe(files -> {
-            var notes = files.stream().filter(file -> file.getExtension().equals(".md")).map(Note::new).toList();
+            var notes = files.stream().filter(file -> file.getExtension().equals("md")).map(Note::new).toList();
           
             database.getClientPerson().subscribe(clientPerson -> {
                 this.clientPerson = clientPerson;
@@ -260,7 +263,7 @@ public class DatabaseController implements DatabaseListener, FilesListener, Pers
     public void openFile(long id) {
         database.getFile(id).subscribe(file -> {
             database.getClientPerson().subscribe(clientPerson -> {
-                database.readFile(file.getId()).subscribe(resource -> {
+                database.readFile(file.getId()).doOnSuccess(resource -> {
                     var fileTool = new FileTool(file, resource, applicationFrame, clientPerson);
 
                     fileTool.addFileListener(new FileListener() {
@@ -314,7 +317,7 @@ public class DatabaseController implements DatabaseListener, FilesListener, Pers
                     });
 
                     openDock(fileTool.getDockable());
-                });
+                }).subscribe();
             });
         });
     }
@@ -326,7 +329,7 @@ public class DatabaseController implements DatabaseListener, FilesListener, Pers
         if (parent != null)
             path = parent.getPath();
         
-        var name = "Новый файл";
+        var name = "Новый файл.md";
         
         if (isDirectory)
             name = "Новая папка";

@@ -174,7 +174,7 @@ public class Database implements WebSocketHandler {
 	}
 	
 	public Mono<List<SFile>> getFiles() {
-		return getEntities(SFile.class, FILES);
+		return this.<SFile>getEntities(SFile.class, FILES);
 	}
 	
 	public Mono<List<Person>> getPersons() {
@@ -295,11 +295,12 @@ public class Database implements WebSocketHandler {
 	
 	public void writeFile(long id, byte[] content) {
 		var builder = new MultipartBodyBuilder();
-		builder.part("file", new ByteArrayResource(content));
+		builder.part("multipartFile", new ByteArrayResource(content))
+				.filename("writeFile")
+				.contentType(MediaType.APPLICATION_OCTET_STREAM);
 
 		webClient.patch()
 				.uri(FILES + "/" + id + "/write")
-				.contentType(MediaType.APPLICATION_OCTET_STREAM)
 				.body(BodyInserters.fromMultipartData(builder.build()))
 				.retrieve()
 				.toBodilessEntity()

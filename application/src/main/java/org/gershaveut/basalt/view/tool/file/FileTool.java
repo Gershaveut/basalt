@@ -59,7 +59,7 @@ public class FileTool extends AbstractTool implements DebugModeListener {
 
     private boolean saved;
 
-    public FileTool(SFile file, Resource resource, ApplicationFrame applicationFrame, Person clientPerson) {
+    public FileTool(SFile file, @Nullable Resource resource, ApplicationFrame applicationFrame, Person clientPerson) {
         this.setLayout(new BorderLayout());
 
         this.setPreferredSize(ApplicationUtil.BOX_WINDOW_DIMENSION_TOOL);
@@ -77,12 +77,16 @@ public class FileTool extends AbstractTool implements DebugModeListener {
         var bothPanel = new JPanel(new GridLayout(1, 2, 10, 0));
         var commentsPanel = new JPanel(new BorderLayout());
 
+        var text = "";
+
         try {
-            this.inputArea = new JTextArea(resource.getContentAsString(StandardCharsets.UTF_8));
+            if (resource != null)
+                text = resource.getContentAsString(StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
         
+        this.inputArea = new JTextArea(text);
         this.previewPane = new JEditorPane();
         
         var buttonGroup = new ButtonGroup();

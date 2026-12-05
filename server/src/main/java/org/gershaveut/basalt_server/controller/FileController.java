@@ -27,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.List;
@@ -153,7 +154,7 @@ public class FileController extends AbstractCurdController<SFile, Long> {
 
         var contentDisposition = ContentDisposition
                 .attachment()
-                .filename(file.getName())
+                .filename(file.getName(), StandardCharsets.UTF_8)
                 .build();
         headers.setContentDisposition(contentDisposition);
 
