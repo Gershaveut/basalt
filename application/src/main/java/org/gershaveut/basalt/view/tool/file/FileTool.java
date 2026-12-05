@@ -7,13 +7,13 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.KeyEvent;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -36,8 +36,9 @@ import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.event.EventListenerList;
 
-import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
+import org.commonmark.Extension;
+import org.commonmark.ext.image.attributes.ImageAttributesExtension;
 import org.commonmark.node.Image;
 import org.commonmark.node.Node;
 import org.commonmark.parser.Parser;
@@ -138,8 +139,10 @@ public class FileTool extends AbstractTool implements DebugModeListener {
         buttonGroup.add(bothButton);
         buttonGroup.add(commentsButton);
 
-        markdownParser = Parser.builder().build();
-        htmlRenderer = HtmlRenderer.builder().build();
+        var extensions = List.<Extension>of(ImageAttributesExtension.create());
+
+        markdownParser = Parser.builder().extensions(extensions).build();
+        htmlRenderer = HtmlRenderer.builder().extensions(extensions).build();
 
         // ввод
         inputArea.setFont(new Font("Monospaced", Font.PLAIN, 14));
@@ -392,19 +395,22 @@ public class FileTool extends AbstractTool implements DebugModeListener {
         String markdownText = inputArea.getText();
         Node document = markdownParser.parse(markdownText);
 
-        for (var child = document.getFirstChild().getFirstChild(); child != null; child = child.getNext()) {
-            if (child instanceof Image image) {
-                var dest = image.getDestination();
-                var path = Util.cachePrefix(dest);
+        try {
+            for (var child = document.getFirstChild().getFirstChild(); child != null; child = child.getNext()) {
+                if (child instanceof Image image) {
+                    var dest = image.getDestination();
+                    var path = Util.cachePrefix(dest);
 
-                image.setDestination("file://" + path);
+                    image.setDestination("file://" + path);
 
-                if (Files.exists(Path.of(path)) || !Set.of("png", "jpg", "jpeg", "gif").contains(FilenameUtils.getExtension(dest))) continue;
+                    if (Files.exists(Path.of(path)) || !Set.of("png", "jpg", "jpeg", "gif").contains(FilenameUtils.getExtension(dest))) continue;
 
-                for (FileListener listener : listeners.getListeners(FileListener.class)) {
-                    listener.loadImage(dest);
+                    for (FileListener listener : listeners.getListeners(FileListener.class)) {
+                        listener.loadImage(dest);
+                    }
                 }
             }
+        } catch (Exception _) {
         }
 
         String html = htmlRenderer.render(document);

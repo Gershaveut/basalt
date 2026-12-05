@@ -220,7 +220,8 @@ public class FileController extends AbstractCurdController<SFile, Long> {
                 var zipEntry = new ZipEntry(file.getAbsolutePath().substring(1));
                 zipOut.putNextEntry(zipEntry);
 
-                zipOut.write(fileService.read(file));
+                if (!file.isDirectory())
+                    zipOut.write(fileService.read(file));
             } catch (Exception e) {
                 LOGGER.error("Zip file error", e);
             }

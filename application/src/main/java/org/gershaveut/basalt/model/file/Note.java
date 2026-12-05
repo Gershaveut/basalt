@@ -30,4 +30,9 @@ public class Note extends SFile implements Node {
     public Body getBody() {
         return body;
     }
+
+    @Override
+    public String getNodeName() {
+        return getBaseName();
+    }
 }

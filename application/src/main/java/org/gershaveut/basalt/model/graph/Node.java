@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public interface Node {
-    String getName();
+    String getNodeName();
     @Nullable String getAuthor();
     List<String> getLinks();
     

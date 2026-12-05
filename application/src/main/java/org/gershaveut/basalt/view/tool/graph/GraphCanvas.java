@@ -268,19 +268,19 @@ public class GraphCanvas extends JComponent implements ComponentListener, MouseL
 			var links = new ArrayList<>(node.getLinks());
 			
 			if (!links.isEmpty()) {
-				Node link = spawnedNodes.stream().filter(node1 -> String.valueOf(node1.getId()).equals(links.getFirst())).findFirst().orElse(null);
+				Node link = spawnedNodes.stream().filter(node1 -> String.valueOf(node1.getNodeName()).equals(links.getFirst())).findFirst().orElse(null);
 				
 				if (link != null) {
                     linkTo(body, link);
                 } else {
-					toLinkList.add(Pair.of(String.valueOf(node.getId()), links.getFirst()));
+					toLinkList.add(Pair.of(String.valueOf(node.getNodeName()), links.getFirst()));
                     
                     tryLink(node, toLinkList, body, spawnedNodes);
 				}
 				
 				links.removeFirst();
 				
-				toLinkList.addAll(links.stream().map(link1 -> Pair.of(String.valueOf(node.getId()), link1)).toList());
+				toLinkList.addAll(links.stream().map(link1 -> Pair.of(String.valueOf(node.getNodeName()), link1)).toList());
 			} else {
                 tryLink(node, toLinkList, body, spawnedNodes);
             }
@@ -301,7 +301,7 @@ public class GraphCanvas extends JComponent implements ComponentListener, MouseL
             
             node.getLinks().forEach(id -> {
                 try {
-                    var linkBody = nodes.stream().filter(node1 -> String.valueOf(node1.getId()).equals(id)).findFirst().orElseThrow().getBody();
+                    var linkBody = nodes.stream().filter(node1 -> String.valueOf(node1.getNodeName()).equals(id)).findFirst().orElseThrow().getBody();
                     
                     DistanceJoint<Body> joint = new DistanceJoint<>(body, linkBody, body.getTransform().getTranslation(), linkBody.getTransform().getTranslation());
                     joint.setRestDistance(REST_DISTANCE);
@@ -310,7 +310,7 @@ public class GraphCanvas extends JComponent implements ComponentListener, MouseL
                     joint.setSpringFrequency(SPRING_FREQUENCY);
                     world.addJoint(joint);
                 } catch (Exception ignored) {
-                    LOGGER.warn("Note Id: {} Name: {} causes error", node.getId(), node.getName());
+                    LOGGER.warn("Note Id: {} Name: {} causes error", node.getId(), node.getNodeName());
                 }
             });
         });
@@ -318,13 +318,13 @@ public class GraphCanvas extends JComponent implements ComponentListener, MouseL
         world.update(50);
     }
     
-    private void tryLink(Node node, ArrayList<Pair<String, String>> toLinkList, Body body, ArrayList<Node> spawnedNodes) { // TODO: проверка по имени
-        var toLink = toLinkList.stream().filter(pair -> pair.getSecond().equals(String.valueOf(node.getId()))).findFirst().orElse(null);
+    private void tryLink(Node node, ArrayList<Pair<String, String>> toLinkList, Body body, ArrayList<Node> spawnedNodes) {
+        var toLink = toLinkList.stream().filter(pair -> pair.getSecond().equals(String.valueOf(node.getNodeName()))).findFirst().orElse(null);
         
         if (toLink != null) {
             var toLinkId = toLink.getFirst();
             
-            linkTo(body, spawnedNodes.stream().filter(node1 -> String.valueOf(node1.getId()).equals(toLinkId)).findFirst().orElseThrow());
+            linkTo(body, spawnedNodes.stream().filter(node1 -> String.valueOf(node1.getNodeName()).equals(toLinkId)).findFirst().orElseThrow());
         } else {
            body.translate(random.nextInt(spawnZone * 2) - spawnZone, random.nextInt(spawnZone * 2) - spawnZone);
         }
@@ -362,16 +362,16 @@ public class GraphCanvas extends JComponent implements ComponentListener, MouseL
             
             g2d.fillOval(x, y, NODE_SIZE, NODE_SIZE);
 
-            g2d.drawString(node.getName(), x, y);
+            g2d.drawString(node.getNodeName(), x, y);
            
             if (author != null)
                 g2d.drawString(node.getAuthor(), x, (int) (y + NODE_SIZE * 1.5));
             
             var nodeOffset = NODE_SIZE / 2;
            
-            node.getLinks().forEach(id -> {
+            node.getLinks().forEach(name -> {
                 try {
-                    var link = graph.getNodes().stream().filter(node1 -> String.valueOf(node1.getId()).equals(id)).findFirst().orElseThrow();
+                    var link = graph.getNodes().stream().filter(node1 -> String.valueOf(node1.getNodeName()).equals(name)).findFirst().orElseThrow();
                     
                     var linkX = (int) link.getBody().getWorldCenter().x;
                     var linkY = (int) link.getBody().getWorldCenter().y;
@@ -424,10 +424,13 @@ public class GraphCanvas extends JComponent implements ComponentListener, MouseL
     }
 
     public void updateGraph() {
+        dispose();
+
         world.removeAllBodies();
 
         initializeNodes();
-        restart();
+        
+        initializeThreads();
     }
 
     public void setSpawnZone(int spawnZone) {

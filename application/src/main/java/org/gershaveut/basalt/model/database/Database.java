@@ -328,11 +328,12 @@ public class Database implements WebSocketHandler {
 	
 	public void importProject(File file, Function<HttpStatusCode, Boolean> onError) {
 		var builder = new MultipartBodyBuilder();
-		builder.part("file", new FileSystemResource(file));
+		builder.part("multipartFile", new FileSystemResource(file))
+				.filename("importFile")
+				.contentType(MediaType.APPLICATION_OCTET_STREAM);
 		
 		webClient.post()
 				.uri(FILES + "/import")
-				.contentType(MediaType.APPLICATION_OCTET_STREAM)
 				.body(BodyInserters.fromMultipartData(builder.build()))
 				.retrieve()
 				.onStatus(HttpStatusCode::isError, handleError(onError))
