@@ -1,7 +1,44 @@
 package org.gershaveut.basalt.view.tool.file;
 
-import com.javadocking.dockable.DockingMode;
-import jakarta.annotation.Nullable;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.KeyEvent;
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
+import java.util.Set;
+import java.util.function.Consumer;
+
+import javax.swing.AbstractButton;
+import javax.swing.Box;
+import javax.swing.ButtonGroup;
+import javax.swing.ImageIcon;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JEditorPane;
+import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JSeparator;
+import javax.swing.JTextArea;
+import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
+import javax.swing.event.EventListenerList;
+
+import org.apache.commons.io.FileUtils;
+import org.apache.commons.io.FilenameUtils;
+import org.commonmark.node.Image;
 import org.commonmark.node.Node;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
@@ -11,6 +48,7 @@ import org.gershaveut.basalt.view.ApplicationFrame;
 import org.gershaveut.basalt.view.DebugModeListener;
 import org.gershaveut.basalt.view.Icons;
 import org.gershaveut.basalt.view.tool.AbstractTool;
+import org.gershaveut.basalt_share.Util;
 import org.gershaveut.basalt_share.model.Comment;
 import org.gershaveut.basalt_share.model.Person;
 import org.gershaveut.basalt_share.model.Role;
@@ -18,15 +56,9 @@ import org.springframework.core.io.Resource;
 import org.springframework.data.util.Pair;
 import org.springframework.data.web.PagedModel;
 
-import javax.swing.*;
-import javax.swing.event.EventListenerList;
-import java.awt.*;
-import java.awt.event.KeyEvent;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
-import java.util.function.Consumer;
+import com.javadocking.dockable.DockingMode;
+
+import jakarta.annotation.Nullable;
 
 public class FileTool extends AbstractTool implements DebugModeListener {
     private final EventListenerList listeners = new EventListenerList();
@@ -42,7 +74,7 @@ public class FileTool extends AbstractTool implements DebugModeListener {
     private final JLabel pageLabel;
 
     private @Nullable Comment currentComment;
-    
+
     private final JPopupMenu commentPopupMenu;
 
     private final JSeparator menuSeparator;
@@ -85,10 +117,10 @@ public class FileTool extends AbstractTool implements DebugModeListener {
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        
+
         this.inputArea = new JTextArea(text);
         this.previewPane = new JEditorPane();
-        
+
         var buttonGroup = new ButtonGroup();
 
         var editButton = getResizeButton(new JToggleButton(Icons.EDIT.getIcon(ICON_SIZE)));
@@ -144,7 +176,7 @@ public class FileTool extends AbstractTool implements DebugModeListener {
         });
 
         this.commentsScrollPane = new JScrollPane(Box.createVerticalBox());
-        
+
         var optionPanelComments = new JPanel();
 
         pageLabel = new JLabel();
@@ -199,7 +231,7 @@ public class FileTool extends AbstractTool implements DebugModeListener {
 
         commentsPanel.add(optionPanelComments, BorderLayout.SOUTH);
         commentsPanel.add(commentsScrollPane, BorderLayout.CENTER);
-        
+
         commentPopupMenu = new JPopupMenu();
 
         var openProfile = new JMenuItem("Открыть профиль");
@@ -213,8 +245,8 @@ public class FileTool extends AbstractTool implements DebugModeListener {
                 listener.openProfile(currentComment.getPerson().getId());
             }
         });
-        
-        editComment.addActionListener(e -> { 
+
+        editComment.addActionListener(e -> {
             var commentText = JOptionPane.showInputDialog(this, "Введите комментарий", "Редактирование комментария", JOptionPane.PLAIN_MESSAGE);
 
             if (commentText == null)
@@ -225,7 +257,7 @@ public class FileTool extends AbstractTool implements DebugModeListener {
                 listener.editComment(currentComment.getId(), commentText, currentPage);
             }
         });
-        
+
         deleteComment.addActionListener(e -> {
             for (FileListener listener : listeners.getListeners(FileListener.class)) {
                 assert currentComment != null;
@@ -269,11 +301,11 @@ public class FileTool extends AbstractTool implements DebugModeListener {
     public void setComments(PagedModel<Comment> comments, long currentPage, Consumer<Pair<Long, Consumer<Person>>> getPerson) {
         this.currentPage = currentPage;
         this.pageMetadata = comments.getMetadata();
-        
+
         pageLabel.setText((currentPage + 1) + " / " + pageMetadata.totalPages());
-        
+
         var commentsPanel = (JComponent) commentsScrollPane.getViewport().getView();
-        
+
         commentsPanel.removeAll();
 
         comments.getContent().forEach(comment -> {
@@ -284,19 +316,19 @@ public class FileTool extends AbstractTool implements DebugModeListener {
 
             optionsButton.addActionListener(e -> {
                 currentComment = comment;
-                
+
                 var hasAccess = ApplicationUtil.hasRole(clientPerson, Role.MODERATOR) || comment.getPerson().getId() == clientPerson.getId();
-                
+
                 menuSeparator.setVisible(hasAccess);
                 editComment.setVisible(hasAccess);
                 deleteComment.setVisible(hasAccess);
-                
+
                 commentPopupMenu.show(optionsButton, 0, optionsButton.getHeight());
             });
 
             getPerson.accept(Pair.of(1L, (person) -> {
                 headerPanel.add(new JLabel(person.getUsername()), BorderLayout.WEST);
-                
+
                 commentsPanel.revalidate();
             }));
 
@@ -311,23 +343,23 @@ public class FileTool extends AbstractTool implements DebugModeListener {
             commentPanel.add(textArea, BorderLayout.CENTER);
 
             var bottomLabel = new JLabel();
-            
+
             if (comment.getLastUpdated() != null)
                 bottomLabel.setText(comment.getLastUpdated().format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)));
-            
+
             if (comment.isEdited())
                 bottomLabel.setText(bottomLabel.getText() + " изменено");
 
             commentPanel.add(bottomLabel, BorderLayout.PAGE_END);
-                    
+
             commentsPanel.add(commentPanel);
             commentsPanel.add(new JSeparator());
         });
-        
+
         var verticalScrollBar = commentsScrollPane.getVerticalScrollBar();
 
         verticalScrollBar.setValue(0);
-        
+
         commentsPanel.revalidate();
     }
 
@@ -359,6 +391,22 @@ public class FileTool extends AbstractTool implements DebugModeListener {
     private void updatePreview() {
         String markdownText = inputArea.getText();
         Node document = markdownParser.parse(markdownText);
+
+        for (var child = document.getFirstChild().getFirstChild(); child != null; child = child.getNext()) {
+            if (child instanceof Image image) {
+                var dest = image.getDestination();
+                var path = Util.cachePrefix(dest);
+
+                image.setDestination("file://" + path);
+
+                if (Files.exists(Path.of(path)) || !Set.of("png", "jpg", "jpeg", "gif").contains(FilenameUtils.getExtension(dest))) continue;
+
+                for (FileListener listener : listeners.getListeners(FileListener.class)) {
+                    listener.loadImage(dest);
+                }
+            }
+        }
+
         String html = htmlRenderer.render(document);
         previewPane.setText("<html><body>" + html + "</body></html>");
     }

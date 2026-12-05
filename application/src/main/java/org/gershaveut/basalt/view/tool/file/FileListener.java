@@ -9,4 +9,5 @@ public interface FileListener extends EventListener {
     void addComment(String text, long totalPages);
     void editComment(long commentId, String text, long currentPage);
     void deleteComment(long commentId, long currentPage);
+    void loadImage(String name);
 }

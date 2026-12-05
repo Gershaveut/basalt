@@ -62,7 +62,7 @@ public class FileController extends AbstractCurdController<SFile, Long> {
 
         while (fileRepository.findByNameAndPath(name, path).isPresent()) {
             ++number;
-            name = entity.getBaseName() + " " + number + entity.getExtension();
+            name = entity.getBaseName() + " " + number + "." + entity.getExtension();
         }
 
         var file = new SFile(name, path, currentPerson);

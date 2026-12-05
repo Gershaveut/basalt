@@ -19,6 +19,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
 
+import org.apache.commons.io.FileUtils;
 import org.gershaveut.basalt.ApplicationUtil;
 import org.gershaveut.basalt.model.database.Database;
 import org.gershaveut.basalt.model.database.DatabaseListener;
@@ -39,6 +40,7 @@ import org.gershaveut.basalt.view.tool.graph.GraphTool;
 import org.gershaveut.basalt.view.tool.person.PersonProfileTool;
 import org.gershaveut.basalt.view.tool.person.PersonsListener;
 import org.gershaveut.basalt.view.tool.person.PersonsTool;
+import org.gershaveut.basalt_share.Util;
 import org.gershaveut.basalt_share.model.Person;
 import org.gershaveut.basalt_share.model.Role;
 import org.jspecify.annotations.Nullable;
@@ -318,6 +320,21 @@ public class DatabaseController implements DatabaseListener, FilesListener, Pers
 
                                 return true;
                             });
+                        }
+
+                        @Override
+                        public void loadImage(String name) {
+                            database.getFiles().subscribe(files -> {
+                                var id = files.stream().filter(file -> file.getName().equals(name)).findFirst().orElseThrow().getId();
+                                
+                                database.readFile(id).subscribe(resource -> {
+                                    try { 
+                                        FileUtils.writeByteArrayToFile(new File(Util.cachePrefix(name)), resource.getContentAsByteArray());
+                                    } catch (IOException e) {
+                                        LOGGER.error("Error write file", e);
+                                    }
+                                });
+                            }); 
                         }
                     });
 
