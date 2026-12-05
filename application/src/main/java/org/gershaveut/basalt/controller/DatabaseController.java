@@ -1,45 +1,5 @@
 package org.gershaveut.basalt.controller;
 
-import com.javadocking.DockingManager;
-import com.javadocking.dock.CompositeDock;
-import com.javadocking.dock.LeafDock;
-import com.javadocking.dock.Position;
-import com.javadocking.dock.TabDock;
-import com.javadocking.dockable.Dockable;
-import org.gershaveut.basalt.ApplicationUtil;
-import org.gershaveut.basalt.model.database.Database;
-import org.gershaveut.basalt.model.database.DatabaseListener;
-import org.gershaveut.basalt.model.graph.Graph;
-import org.gershaveut.basalt.model.graph.Node;
-import org.gershaveut.basalt.model.note.NoteInfo;
-import org.gershaveut.basalt.model.note.NoteNode;
-import org.gershaveut.basalt.view.ApplicationFrame;
-import org.gershaveut.basalt.view.menubar.MenuBar;
-import org.gershaveut.basalt.view.menubar.MenuBarListener;
-import org.gershaveut.basalt.view.start.StartFrame;
-import org.gershaveut.basalt.view.tool.AbstractTool;
-import org.gershaveut.basalt.view.tool.folder.FolderListener;
-import org.gershaveut.basalt.view.tool.folder.FolderTool;
-import org.gershaveut.basalt.view.tool.graph.GraphTool;
-import org.gershaveut.basalt.view.tool.note.NoteListener;
-import org.gershaveut.basalt.view.tool.note.NoteTool;
-import org.gershaveut.basalt.view.tool.person.PersonProfileTool;
-import org.gershaveut.basalt.view.tool.person.PersonsListener;
-import org.gershaveut.basalt.view.tool.person.PersonsTool;
-import org.gershaveut.basalt_share.model.Folder;
-import org.gershaveut.basalt_share.model.Note;
-import org.gershaveut.basalt_share.model.Person;
-import org.gershaveut.basalt_share.model.Role;
-import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
-
-import javax.swing.*;
-import javax.swing.filechooser.FileNameExtensionFilter;
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.TreePath;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -48,7 +8,48 @@ import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.function.Function;
 
-public class DatabaseController implements DatabaseListener, FolderListener, PersonsListener {
+import javax.swing.JFileChooser;
+import javax.swing.JOptionPane;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
+
+import org.gershaveut.basalt.ApplicationUtil;
+import org.gershaveut.basalt.model.database.Database;
+import org.gershaveut.basalt.model.database.DatabaseListener;
+import org.gershaveut.basalt.model.file.Note;
+import org.gershaveut.basalt.model.file.SFile;
+import org.gershaveut.basalt.model.graph.Graph;
+import org.gershaveut.basalt.model.graph.Node;
+import org.gershaveut.basalt.view.ApplicationFrame;
+import org.gershaveut.basalt.view.menubar.MenuBar;
+import org.gershaveut.basalt.view.menubar.MenuBarListener;
+import org.gershaveut.basalt.view.start.StartFrame;
+import org.gershaveut.basalt.view.tool.AbstractTool;
+import org.gershaveut.basalt.view.tool.file.FileListener;
+import org.gershaveut.basalt.view.tool.file.FileTool;
+import org.gershaveut.basalt.view.tool.file.FilesListener;
+import org.gershaveut.basalt.view.tool.file.FilesTool;
+import org.gershaveut.basalt.view.tool.graph.GraphTool;
+import org.gershaveut.basalt.view.tool.person.PersonProfileTool;
+import org.gershaveut.basalt.view.tool.person.PersonsListener;
+import org.gershaveut.basalt.view.tool.person.PersonsTool;
+import org.gershaveut.basalt_share.model.Person;
+import org.gershaveut.basalt_share.model.Role;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+
+import com.javadocking.DockingManager;
+import com.javadocking.dock.CompositeDock;
+import com.javadocking.dock.LeafDock;
+import com.javadocking.dock.Position;
+import com.javadocking.dock.TabDock;
+import com.javadocking.dockable.Dockable;
+
+public class DatabaseController implements DatabaseListener, FilesListener, PersonsListener {
     private static final Logger LOGGER = LoggerFactory.getLogger(DatabaseController.class);
 	
     public final Database database;
@@ -56,7 +57,7 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 	private final StartFrame startFrame;
     private final ApplicationFrame applicationFrame;
     private final GraphTool graphTool;
-    private final FolderTool folderTool;
+    private final FilesTool filesTool;
     private final PersonsTool personsTool;
     private final StartController startController;
     private final MenuBar menuBar;
@@ -67,12 +68,13 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
     private final String applicationFrameTitle;
     
     private final FileNameExtensionFilter zipFilter = new FileNameExtensionFilter("Базальт проект (.zip)", "zip");
-    
-    public DatabaseController(ApplicationFrame applicationFrame, GraphTool graphTool, FolderTool folderTool, TabDock tabDock, CompositeDock dock, Database database, MenuBar menuBar, StartFrame startFrame, StartController startController, PersonsTool personsTool) {
+    private @Nullable Person clientPerson;
+
+    public DatabaseController(ApplicationFrame applicationFrame, GraphTool graphTool, FilesTool filesTool, TabDock tabDock, CompositeDock dock, Database database, MenuBar menuBar, StartFrame startFrame, StartController startController, PersonsTool personsTool) {
         this.startFrame = startFrame;
         this.applicationFrame = applicationFrame;
         this.graphTool = graphTool;
-        this.folderTool = folderTool;
+        this.filesTool = filesTool;
         this.personsTool = personsTool;
         this.tabDock = tabDock;
 		this.dock = dock;
@@ -82,7 +84,7 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 		
         this.applicationFrameTitle = applicationFrame.getTitle();
 		
-        folderTool.addFolderListener(this);
+        filesTool.addFilesListener(this);
         personsTool.addPersonsListener(this);
 
         graphTool.graphCanvas.addMouseListener(new MouseAdapter() {
@@ -92,7 +94,7 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 
                 if (focusNode == null) return;
 
-                openNote((focusNode.getId()));
+                openFile(focusNode.getId());
             }
         });
 
@@ -132,7 +134,7 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
                 dockables.forEach(dockable -> {
                     if (dockable instanceof AbstractTool abstractTool) {
                         var toolDockable = abstractTool.getDockable();
-                        if (toolDockable instanceof NoteTool editor) {
+                        if (toolDockable instanceof FileTool editor) {
                             editor.save();
                         }
                     }
@@ -217,20 +219,19 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
     
     @Override
     public synchronized void sync() {
-        database.getNotes().subscribe(notes -> {
-            var notesInfo = notes.stream().map(n -> new NoteInfo(n, database)).toList();
-            var notesNode = notes.stream().map(n -> new NoteNode(n, database)).toList();
+        database.getFiles().subscribe(files -> {
+            var notes = files.stream().filter(file -> file.getExtension().equals("md")).map(Note::new).toList();
           
             database.getClientPerson().subscribe(clientPerson -> {
+                this.clientPerson = clientPerson;
+                
                 applicationFrame.setTitle(applicationFrameTitle + " - " + clientPerson.getRole());
                 
-                database.getFolders().subscribe(folders -> {
-                    folderTool.setModel(notesInfo, folders, clientPerson);
-                });
+                filesTool.setModel(files, clientPerson);
                 database.getPersons().subscribe(persons -> {
                    personsTool.setModel(persons, clientPerson);
                 });
-                graphTool.graphCanvas.setGraph(new Graph(new ArrayList<>(notesNode)));
+                graphTool.graphCanvas.setGraph(new Graph(new ArrayList<>(notes)));
                 
                 menuBar.updateAccess(clientPerson);
             });
@@ -244,26 +245,31 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
     }
     
     private void openSelectedNote() {
-        TreePath treeNode = folderTool.getTree().getSelectionPath();
+        TreePath treeNode = filesTool.getTree().getSelectionPath();
 
         if (treeNode != null) {
             var selected = ((DefaultMutableTreeNode) treeNode.getLastPathComponent()).getUserObject();
 
-            if (selected instanceof NoteInfo note)
-                openNote(note.getId());
+            if (selected instanceof Note note)
+                openFile(note.getId());
         }
     }
-
-    private void openNote(long id) {
-        database.getNote(id).subscribe(note -> {
+    
+    private void showErrorDialog(String message) {
+        ApplicationUtil.showErrorDialog(applicationFrame, message);
+    }
+    
+    @Override
+    public void openFile(long id) {
+        database.getFile(id).subscribe(file -> {
             database.getClientPerson().subscribe(clientPerson -> {
-                database.getNoteText(note.getId()).subscribe(text -> {
-                    var noteTool = new NoteTool(note, text, applicationFrame, clientPerson);
+                database.readFile(file.getId()).doOnSuccess(resource -> {
+                    var fileTool = new FileTool(file, resource, applicationFrame, clientPerson);
 
-                    noteTool.addNoteListener(new NoteListener() {
+                    fileTool.addFileListener(new FileListener() {
                         @Override
                         public void onSave(String text) {
-                            database.editNote(note.getId(), text);
+                            database.writeFile(file.getId(), text.getBytes());
                         }
 
                         @Override
@@ -273,8 +279,8 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 
                         @Override
                         public void openComments(long page) {
-                            database.getComments(note.getId(), page).subscribe(commentPagedModel -> {
-                                noteTool.setComments(commentPagedModel, page, longConsumerPair -> {
+                            database.getComments(file.getId(), page).subscribe(commentPagedModel -> {
+                                fileTool.setComments(commentPagedModel, page, longConsumerPair -> {
                                     database.getPerson(longConsumerPair.getFirst()).subscribe(person -> {
                                         longConsumerPair.getSecond().accept(person);
                                     });
@@ -284,7 +290,7 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 
                         @Override
                         public void addComment(String text, long totalPages) {
-                            database.addComment(note.getId(), text, _ -> false, _ -> {
+                            database.addComment(file.getId(), text, _ -> false, _ -> {
                                 openComments(totalPages - 1);
 
                                 return true;
@@ -293,7 +299,7 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 
                         @Override
                         public void editComment(long commentId, String text, long currentPage) {
-                            database.editComment(note.getId(), commentId, text, _ -> false, _ -> {
+                            database.editComment(file.getId(), commentId, text, _ -> false, _ -> {
                                 openComments(currentPage);
 
                                 return true;
@@ -302,59 +308,41 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 
                         @Override
                         public void deleteComment(long commentId, long currentPage) {
-                            database.deleteComment(note.getId(), commentId, _ -> false, _ -> {
+                            database.deleteComment(file.getId(), commentId, _ -> false, _ -> {
                                 openComments(0); //TODO: оставлять на текущей странице
-                                
+
                                 return true;
                             });
                         }
                     });
 
-                    openDock(noteTool.getDockable());
-                });
+                    openDock(fileTool.getDockable());
+                }).subscribe();
             });
         });
     }
-    
-    private void showErrorDialog(String message) {
-        ApplicationUtil.showErrorDialog(applicationFrame, message);
-    }
-    
-    @Override
-    public void openFile(long id) {
-        openNote(id);
-    }
 
     @Override
-    public void newFile(@Nullable Folder parent) {
-        String path = null;
+    public void newFile(@Nullable SFile parent, boolean isDirectory) {
+        String path = "";
         
         if (parent != null)
             path = parent.getPath();
-            
-        database.addNote(new Note("Новая записка", path));
-    }
-
-    @Override
-    public void newFolder(@Nullable Folder parent) {
-        var newFolder = new Folder("Новая папка", parent);
-
-        database.addFolder(newFolder);
-    }
-    
-    @Override
-    public void moveFile(long id, String path) {
-       database.moveNote(id, path);
-    }
-    
-    @Override
-    public void moveFolder(String id, String path) {
-        if (id.equals(path))
-            return;
         
-        database.moveFolder(id, path, httpStatusCode -> {
+        var name = "Новый файл.md";
+        
+        if (isDirectory)
+            name = "Новая папка";
+
+        assert clientPerson != null;
+        database.addFile(new SFile(name, path, clientPerson, isDirectory));
+    }
+
+    @Override
+    public void moveFile(long id, long toId) {
+        database.moveFile(id, toId, httpStatusCode -> {
             if (httpStatusCode == HttpStatus.CONFLICT) {
-                showErrorDialog("Неправильное место размещения папки!");
+                showErrorDialog("Неправильное место размещения файла!");
                 return true;
             }
             
@@ -375,7 +363,7 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
         };
         
         try {
-            database.authorNote(id, Long.parseLong(author), onError);
+            database.authorFile(id, Long.parseLong(author), onError);
         } catch (Exception ignored) {
             var person = database.getPerson(author).block();
             long peronId = -1;
@@ -383,15 +371,15 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
             if (person != null)
                 peronId = person.getId();
                 
-            database.authorNote(id, peronId, onError);
+            database.authorFile(id, peronId, onError);
         }
     }
     
     @Override
-    public void renameNote(long id, String newName) {
-        database.renameNote(id, newName, httpStatusCode -> {
+    public void renameFile(long id, String newName) {
+        database.renameFile(id, newName, httpStatusCode -> {
             if (httpStatusCode == HttpStatus.CONFLICT) {
-                showErrorDialog("Имя записки уже занято!");
+                showErrorDialog("Имя файла уже занято!");
                 return true;
             }
             
@@ -399,18 +387,6 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
 		});
     }
    
-    @Override
-    public void renameFolder(String path, String newName) {
-        database.renameFolder(path, newName, httpStatusCode -> {
-            if (httpStatusCode == HttpStatus.CONFLICT) {
-                showErrorDialog("Имя папки уже занято!");
-                return true;
-            }
-            
-            return false;
-        });
-    }
-    
     @Override
     public void createPerson(Person person) {
         database.addPerson(person, httpStatusCode -> {
@@ -451,17 +427,12 @@ public class DatabaseController implements DatabaseListener, FolderListener, Per
     }
     
     @Override
-    public void deleteNote(long id) {
+    public void deleteFile(long id) {
         ApplicationUtil.foreachNonList(tabDock::getDockableCount, tabDock::getDockable, (dockable) -> {
             if (dockable.getID().contains(String.valueOf(id)))
                 tabDock.removeDockable(dockable);
         });
         
-        database.deleteNote(id);
-    }
-
-    @Override
-    public void deleteFolder(String path) {
-        database.deleteFolder(path);
+        database.deleteFile(id);
     }
 }

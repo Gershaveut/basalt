@@ -1,32 +1,34 @@
-package org.gershaveut.basalt.view.tool.note;
+package org.gershaveut.basalt.view.tool.file;
 
 import com.javadocking.dockable.DockingMode;
 import jakarta.annotation.Nullable;
+import org.commonmark.node.Node;
+import org.commonmark.parser.Parser;
+import org.commonmark.renderer.html.HtmlRenderer;
 import org.gershaveut.basalt.ApplicationUtil;
+import org.gershaveut.basalt.model.file.SFile;
 import org.gershaveut.basalt.view.ApplicationFrame;
 import org.gershaveut.basalt.view.DebugModeListener;
 import org.gershaveut.basalt.view.Icons;
 import org.gershaveut.basalt.view.tool.AbstractTool;
 import org.gershaveut.basalt_share.model.Comment;
-import org.gershaveut.basalt_share.model.Note;
 import org.gershaveut.basalt_share.model.Person;
-import org.commonmark.node.Node;
-import org.commonmark.parser.Parser;
-import org.commonmark.renderer.html.HtmlRenderer;
 import org.gershaveut.basalt_share.model.Role;
+import org.springframework.core.io.Resource;
 import org.springframework.data.util.Pair;
 import org.springframework.data.web.PagedModel;
 
-import javax.sound.sampled.BooleanControl;
 import javax.swing.*;
 import javax.swing.event.EventListenerList;
 import java.awt.*;
 import java.awt.event.KeyEvent;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.function.Consumer;
 
-public class NoteTool extends AbstractTool implements DebugModeListener {
+public class FileTool extends AbstractTool implements DebugModeListener {
     private final EventListenerList listeners = new EventListenerList();
 
     private static final int ICON_SIZE = 20;
@@ -49,7 +51,7 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
 
     private final JPanel optionPanel;
 
-    private final Note note;
+    private final SFile file;
     private final Person clientPerson;
 
     private PagedModel.PageMetadata pageMetadata = new PagedModel.PageMetadata(0, 0, 0, 0);
@@ -57,12 +59,12 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
 
     private boolean saved;
 
-    public NoteTool(Note note, String text, ApplicationFrame applicationFrame, Person clientPerson) {
+    public FileTool(SFile file, @Nullable Resource resource, ApplicationFrame applicationFrame, Person clientPerson) {
         this.setLayout(new BorderLayout());
 
         this.setPreferredSize(ApplicationUtil.BOX_WINDOW_DIMENSION_TOOL);
 
-        this.note = note;
+        this.file = file;
         this.clientPerson = clientPerson;
 
         optionPanel = new JPanel();
@@ -75,6 +77,15 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
         var bothPanel = new JPanel(new GridLayout(1, 2, 10, 0));
         var commentsPanel = new JPanel(new BorderLayout());
 
+        var text = "";
+
+        try {
+            if (resource != null)
+                text = resource.getContentAsString(StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+        
         this.inputArea = new JTextArea(text);
         this.previewPane = new JEditorPane();
         
@@ -86,7 +97,7 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
         var commentsButton = getResizeButton(new JToggleButton(Icons.FORUM.getIcon(ICON_SIZE)));
         var saveButton = getResizeButton(new JButton(Icons.SAVE.getIcon(ICON_SIZE)));
 
-        saveButton.setEnabled(ApplicationUtil.accessNote(clientPerson, note));
+        saveButton.setEnabled(ApplicationUtil.accessFile(clientPerson, file));
 
         saveButton.setAlignmentX(Container.RIGHT_ALIGNMENT);
 
@@ -181,7 +192,7 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
             if (commentText == null)
                 return;
 
-            for (NoteListener listener : listeners.getListeners(NoteListener.class)) {
+            for (FileListener listener : listeners.getListeners(FileListener.class)) {
                 listener.addComment(commentText, pageMetadata.totalPages());
             }
         });
@@ -197,9 +208,9 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
         deleteComment = new JMenuItem("Удалить комментарий");
 
         openProfile.addActionListener(e -> {
-            for (NoteListener listener : listeners.getListeners(NoteListener.class)) {
+            for (FileListener listener : listeners.getListeners(FileListener.class)) {
                 assert currentComment != null;
-                listener.openProfile(currentComment.getPerson());
+                listener.openProfile(currentComment.getPerson().getId());
             }
         });
         
@@ -209,14 +220,14 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
             if (commentText == null)
                 return;
 
-            for (NoteListener listener : listeners.getListeners(NoteListener.class)) {
+            for (FileListener listener : listeners.getListeners(FileListener.class)) {
                 assert currentComment != null;
                 listener.editComment(currentComment.getId(), commentText, currentPage);
             }
         });
         
         deleteComment.addActionListener(e -> {
-            for (NoteListener listener : listeners.getListeners(NoteListener.class)) {
+            for (FileListener listener : listeners.getListeners(FileListener.class)) {
                 assert currentComment != null;
                 listener.deleteComment(currentComment.getId(), currentPage);
             }
@@ -274,7 +285,7 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
             optionsButton.addActionListener(e -> {
                 currentComment = comment;
                 
-                var hasAccess = ApplicationUtil.hasRole(clientPerson, Role.MODERATOR) || comment.getPerson() == clientPerson.getId();
+                var hasAccess = ApplicationUtil.hasRole(clientPerson, Role.MODERATOR) || comment.getPerson().getId() == clientPerson.getId();
                 
                 menuSeparator.setVisible(hasAccess);
                 editComment.setVisible(hasAccess);
@@ -321,7 +332,7 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
     }
 
     private void openComments(long page) {
-        for (NoteListener listener : listeners.getListeners(NoteListener.class)) {
+        for (FileListener listener : listeners.getListeners(FileListener.class)) {
             listener.openComments(page);
         }
     }
@@ -354,7 +365,7 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
 
     public void save() {
         if (!saved) {
-            for (NoteListener listener : listeners.getListeners(NoteListener.class)) {
+            for (FileListener listener : listeners.getListeners(FileListener.class)) {
                 listener.onSave(getText());
             }
 
@@ -366,22 +377,22 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
         return inputArea.getText();
     }
 
-    public void addNoteListener(NoteListener noteListener) {
-        listeners.add(NoteListener.class, noteListener);
+    public void addFileListener(FileListener fileListener) {
+        listeners.add(FileListener.class, fileListener);
     }
 
-    public void removeNoteListener(NoteListener noteListener) {
-        listeners.remove(NoteListener.class, noteListener);
+    public void removeFileListener(FileListener fileListener) {
+        listeners.remove(FileListener.class, fileListener);
     }
 
     @Override
     public String getID() {
-        return "markdown_editor " + note.getId();
+        return "markdown_editor " + file.getId();
     }
 
     @Override
     public String getTitle() {
-        return note.getName();
+        return file.getName();
     }
 
     @Override
@@ -396,7 +407,7 @@ public class NoteTool extends AbstractTool implements DebugModeListener {
 
     @Override
     public void debugEnabled() {
-        var debugText = new JLabel("Id: " + note.getId());
+        var debugText = new JLabel("Id: " + file.getId());
 
         optionPanel.add(debugText);
     }

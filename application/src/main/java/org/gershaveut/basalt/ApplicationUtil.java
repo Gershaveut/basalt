@@ -1,15 +1,11 @@
 package org.gershaveut.basalt;
 
-import org.gershaveut.basalt.model.note.NoteInfo;
-import org.gershaveut.basalt_share.Util;
-import org.gershaveut.basalt_share.model.Note;
-import org.gershaveut.basalt_share.model.Person;
-import org.gershaveut.basalt_share.model.Role;
 import org.apache.commons.text.WordUtils;
 import org.dyn4j.geometry.Vector2;
+import org.gershaveut.basalt.model.file.SFile;
+import org.gershaveut.basalt_share.model.Person;
+import org.gershaveut.basalt_share.model.Role;
 import org.jspecify.annotations.Nullable;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.SerializationFeature;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -53,13 +49,6 @@ public final class ApplicationUtil {
         return e.getKeyCode() == KeyEvent.VK_DELETE;
     }
     
-    public static ObjectMapper getMapper() {
-        var mapper = new ObjectMapper();
-        mapper.writer(SerializationFeature.INDENT_OUTPUT);
-        
-        return mapper;
-    }
-    
     public static boolean hasAccess(Role role, Role access) {
         return role.ordinal() >= access.ordinal();
     }
@@ -71,19 +60,15 @@ public final class ApplicationUtil {
         return hasAccess(person.getRole(), role);
     }
     
-    public static boolean accessNote(@Nullable Person person, long noteAuthor) {
+    public static boolean accessFile(@Nullable Person person, long author) {
         if (person == null)
             return false;
         
-        return hasRole(person, Role.MEMBER) && person.getId() == noteAuthor || hasRole(person, Role.MODERATOR);
+        return hasRole(person, Role.MEMBER) && person.getId() == author || hasRole(person, Role.MODERATOR);
     }
     
-    public static boolean accessNote(@Nullable Person person, Note note) {
-        return accessNote(person, note.getPerson());
-    }
-    
-    public static boolean accessNote(@Nullable Person person, NoteInfo note) {
-        return accessNote(person, note.getPerson());
+    public static boolean accessFile(@Nullable Person person, SFile file) {
+        return accessFile(person, file.getPerson().getId());
     }
     
     public static boolean anyComponentsVisible(JComponent component) {
