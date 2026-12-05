@@ -147,18 +147,17 @@ public class Database implements WebSocketHandler {
 				.bodyToMono(type);
 	}
 	
-	private <T> void addEntity(String uri, T entity, Function<HttpStatusCode, Boolean> onError) {
-		webClient.post()
+	private <T> Mono<T> addEntity(Class<T> type, String uri, T entity, Function<HttpStatusCode, Boolean> onError) {
+		return webClient.post()
 				.uri(uri)
 				.bodyValue(entity)
 				.retrieve()
 				.onStatus(HttpStatusCode::isError, handleError(onError))
-				.toBodilessEntity()
-				.subscribe();
+				.bodyToMono(type);
 	}
 	
-	private <T> void addEntity(String uri, T entity) {
-		addEntity(uri, entity, httpStatusCode -> false);
+	private <T> Mono<T> addEntity(Class<T> type, String uri, T entity) {
+		return addEntity(type, uri, entity, httpStatusCode -> false);
 	}
 	
 	private void deleteEntity(String uri, String id) {
@@ -210,12 +209,12 @@ public class Database implements WebSocketHandler {
 				.bodyToMono(Person.class);
 	}
 	
-	public void addFile(SFile file) {
-		addEntity(FILES, file);
+	public Mono<SFile> addFile(SFile file) {
+		return addEntity(SFile.class, FILES, file);
 	}
 	
-	public void addPerson(Person person, Function<HttpStatusCode, Boolean> onError) {
-		addEntity(PERSONS + "/register", person, onError);
+	public Mono<Person> addPerson(Person person, Function<HttpStatusCode, Boolean> onError) {
+		return addEntity(Person.class, PERSONS + "/register", person, onError);
 	}
 	
 	public void deleteFile(long id) {

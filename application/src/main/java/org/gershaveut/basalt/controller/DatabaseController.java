@@ -4,7 +4,12 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.function.Function;
 
@@ -323,19 +328,31 @@ public class DatabaseController implements DatabaseListener, FilesListener, Pers
     }
 
     @Override
-    public void newFile(@Nullable SFile parent, boolean isDirectory) {
+    public void newFile(@Nullable SFile parent, boolean isDirectory, String loadFilePath) {
         String path = "";
         
         if (parent != null)
             path = parent.getPath();
-        
+
         var name = "Новый файл.md";
+
+        if (loadFilePath != null)
+            name = new File(loadFilePath).getName();
         
         if (isDirectory)
             name = "Новая папка";
 
         assert clientPerson != null;
-        database.addFile(new SFile(name, path, clientPerson, isDirectory));
+        database.addFile(new SFile(name, path, clientPerson, isDirectory)).subscribe(file -> { 
+            if (loadFilePath == null) return;
+
+            try {
+                var content = Files.readAllBytes(Path.of(loadFilePath));
+                database.writeFile(file.getId(), content);
+            } catch (IOException e) {
+                LOGGER.error("Error load file", e);
+            }
+        });
     }
 
     @Override

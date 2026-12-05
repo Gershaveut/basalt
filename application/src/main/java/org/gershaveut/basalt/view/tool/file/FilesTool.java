@@ -31,6 +31,7 @@ public class FilesTool extends AbstractTool {
     private final JTree tree = new JTree(new Object[0]);
     private final JPopupMenu popupMenu = new JPopupMenu();
     private final JMenuItem newFile;
+    private final JMenuItem newFileLoad;
     private final JMenuItem newDirectory;
     private final JMenuItem openFile;
     private final JMenuItem author;
@@ -52,6 +53,7 @@ public class FilesTool extends AbstractTool {
         tree.setTransferHandler(new DirectoryTransferHandler(listeners));
 
         newFile = new JMenuItem("Новый файл");
+        newFileLoad = new JMenuItem("Загрузить новый файл");
         newDirectory = new JMenuItem("Новая папка");
 
         openFile = new JMenuItem("Открыть файл");
@@ -73,24 +75,17 @@ public class FilesTool extends AbstractTool {
             }
         });
         newFile.addActionListener(e -> {
-            Object selected = getSelectedNode();
-            SFile file = null;
-
-            if (selected != null) {
-                assert getSelectedParentNode() != null;
-                file = (SFile) getSelectedParentNode();
-            }
-
-            for (FilesListener listener : listeners.getListeners(FilesListener.class)) {
-                listener.newFile(file, false);
-            }
+            newFile(false);
+        });
+        newFileLoad.addActionListener(e -> {
+            newFile(true);
         });
         newDirectory.addActionListener(e -> {
             Object selected = getSelectedNode();
             SFile file = (SFile) selected;
 
             for (FilesListener listener : listeners.getListeners(FilesListener.class)) {
-                listener.newFile(file, true);
+                listener.newFile(file, true, null);
             }
         });
         author.addActionListener(e -> {
@@ -131,6 +126,7 @@ public class FilesTool extends AbstractTool {
         separator2 = new JSeparator();
 
         popupMenu.add(newFile);
+        popupMenu.add(newFileLoad);
         popupMenu.add(newDirectory);
         popupMenu.add(separator1);
         popupMenu.add(openFile);
@@ -140,6 +136,7 @@ public class FilesTool extends AbstractTool {
         popupMenu.add(delete);
 
         registerAccelerator(newFile, KeyStroke.getKeyStroke(KeyEvent.VK_N, KeyEvent.CTRL_DOWN_MASK));
+        registerAccelerator(newFileLoad, KeyStroke.getKeyStroke(KeyEvent.VK_L, KeyEvent.CTRL_DOWN_MASK));
         registerAccelerator(newDirectory, KeyStroke.getKeyStroke(KeyEvent.VK_F, KeyEvent.CTRL_DOWN_MASK));
 
         registerAccelerator(openFile, KeyStroke.getKeyStroke("ENTER"));
@@ -190,6 +187,36 @@ public class FilesTool extends AbstractTool {
         add(new JScrollPane(tree), BorderLayout.CENTER);
     }
 
+    private void newFile(boolean loadFile) {
+        Object selected = getSelectedNode();
+        SFile file = null;
+
+        if (selected != null) {
+            assert getSelectedParentNode() != null;
+            file = (SFile) getSelectedParentNode();
+        }
+
+        if (loadFile) {
+		    var fileChooser = new JFileChooser();
+			var result = fileChooser.showOpenDialog(this);
+
+            if (result != JFileChooser.APPROVE_OPTION) return;
+
+            if (!fileChooser.getSelectedFile().exists()) {
+                ApplicationUtil.showErrorDialog(this, "Файл не найден!");
+                return;
+            }
+
+            for (FilesListener listener : listeners.getListeners(FilesListener.class)) {
+                listener.newFile(file, false, fileChooser.getSelectedFile().getPath());
+            }
+        } else {
+            for (FilesListener listener : listeners.getListeners(FilesListener.class)) {
+                listener.newFile(file, false, null);
+            }
+        }
+    }
+
     private @Nullable Object getSelectedNode() {
         if (selectedTreePath == null)
             return null;
@@ -222,6 +249,7 @@ public class FilesTool extends AbstractTool {
         }
 
         newFile.setVisible(false);
+        newFileLoad.setVisible(false);
         newDirectory.setVisible(false);
         separator1.setVisible(false);
         openFile.setVisible(false);
@@ -232,6 +260,7 @@ public class FilesTool extends AbstractTool {
 
         if (ApplicationUtil.hasRole(clientPerson, Role.MEMBER)) {
             newFile.setVisible(true);
+            newFileLoad.setVisible(true);
             newDirectory.setVisible(true);
         }
 

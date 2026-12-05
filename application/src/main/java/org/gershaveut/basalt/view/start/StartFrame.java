@@ -164,7 +164,7 @@ public class StartFrame extends JFrame {
 			result = fileChooser.showOpenDialog(this);
 			
 			if (result == JFileChooser.APPROVE_OPTION && !fileChooser.getSelectedFile().exists()) {
-				JOptionPane.showMessageDialog(this, "Файл не найден!", "Ошибка", JOptionPane.ERROR_MESSAGE);
+                ApplicationUtil.showErrorDialog(this, "Файл не найден!");
 				
 				return;
 			}
